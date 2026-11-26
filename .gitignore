@@ -1,0 +1,26 @@
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data: raw and annotation data are never committed (see data/README.md)
+data/raw/*
+data/annotation/*
+data/labels/*
+!data/raw/.gitkeep
+!data/annotation/.gitkeep
+!data/labels/.gitkeep
+
+# Models and build outputs
+*.joblib
+submission/*.pdf

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "headline-consistency"
+version = "0.1.0"
+description = "How well does a news headline match the text of its article?"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas>=2.0",
+    "scipy",
+    "scikit-learn>=1.3",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+nlp = ["torch", "transformers", "sentence-transformers"]   # NLI + embedding features
+pdf = ["reportlab"]                                        # scripts/05_build_submission.py
+dev = ["pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["consistency"]          # flat layout: only this folder is the package
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

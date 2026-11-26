@@ -1,0 +1,37 @@
+# Central settings. Scripts read this file; do not hard-code numbers elsewhere.
+seed: 42
+
+paths:
+  raw: data/raw
+  annotation: data/annotation
+  labels: data/labels
+  sample: data/sample
+  tables: reports/tables
+  figures: reports/figures
+
+webis:
+  instances: data/raw/instances.jsonl
+  truth: data/raw/truth.jsonl
+
+text:
+  excerpt_chars: 1500        # what annotators and models see of the article
+  min_headline_words: 4
+  min_article_chars: 500
+
+annotation:
+  n_pairs: 300
+  n_double: 100              # pairs labelled by two people
+  scale:                     # label column `match`
+    1: matches
+    2: exaggerates_or_withholds
+    3: does_not_match
+
+models:                      # names used by consistency.models
+  - headline_only            # control: no access to the article
+  - overlap_baseline
+  - feature_model
+
+evaluation:
+  n_folds: 5
+  n_bootstrap: 1000
+  alpha: 0.05                # 95 % intervals
