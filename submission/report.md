@@ -1,27 +1,70 @@
-# <Project title>
+# Does the headline match the article? Detecting mismatched news headlines
 
-Repository: <link to the public repository>  (state for review: git tag `prefinal`)
-
-<!-- 3-5 pages. Write for readers who do not know the project. No general introductions to NLP,
-     no generic descriptions of technologies. Every claim needs an argument, a number or an
-     example. Show input and output, a typical case and one that fails. -->
+Public repository: https://github.com/Honzal03/headline-consistency  (state for review: git tag `prefinal`)
 
 ## 0. Goal and results
 
-<!-- About half a page: what we wanted to find out or build; main result (metrics);
-     what is finished and what is still in progress or mocked. -->
+We want to score how well an English news headline matches the text of its article: a score from 0 to 1 and one of three categories (1 = matches, 2 = exaggerates or withholds, 3 = does not match). Because our hand-labelled data contain only 3 pairs of category 3, the main task in this report is binary: **mismatch = category 2 or 3**.
+
+**Data.** About 2,000 articles scraped by us from the RSS feeds of 17 English-language outlets and the Guardian API; 400 pairs labelled by hand (4 annotators), 387 with a final label, 51 of them mismatches (13.2 %). Eight pairs were removed because the "article" was a list of video titles, a scraping error we found late (failure journal, entry 10).
+
+**Main result.** After cleaning the data, none of our models reliably detects mismatches. With ordinary random cross-validation the best PR-AUC is 0.24 (95 % CI 0.16–0.35) for two models, logistic regression on coverage features of the pair, and the same with frozen NLI and embedding features added, against 0.13 for always guessing "mismatch". With whole outlets held out, the best result is 0.20 (0.13–0.31) and comes from a random forest that sees only the headline; the best model that reads the article reaches 0.18 (0.11–0.27). Reading the article adds nothing we can detect: the difference to the headline-only control is between −0.04 and +0.05 and every interval includes 0. The same holds when we compare headlines only within one outlet (ROC-AUC 0.45–0.60, every interval includes 0.5). Our conclusion is therefore modest: with 51 positive pairs, word-based coverage features and frozen NLI and embedding models, we cannot detect headline-article mismatch beyond what the headline style and the outlet already tell. This is "no detectable signal", not proof that no signal exists. An earlier version of the analysis gave PR-AUC 0.35; that number was inflated by the video-list pairs (see the failure journal).
+
+**Finished:** scraper, annotation pipeline with agreement measurement, ten models with two validations and bootstrap intervals, error analysis. **Planeed, but not started:** more annotation targeted at mismatches, because our bottleneck is 51 positive pairs and only 3 pairs of category 3; testing whether an additional public dataset with more headline–text mismatches helps, as extra training data or as an external test set (our own data stay the main set, and artificial mismatches may be easier than ours); a zero-shot language model as one more model; a fine-tuned NLI model once there are enough positive pairs.
 
 ## 1. Data and methodology
 
-<!-- Where the data come from, what we collected and cleaned ourselves, noisy and edge cases,
-     why this representation / method. -->
+**Collection.** A script reads 23 RSS feeds and the official Guardian API, downloads each article page and extracts the text with `trafilatura`. It respects `robots.txt` and spaces requests out. Roughly half of the sources we tried failed (blocked, paid, forbidden by `robots.txt` or stale; details in the failure journal). We dropped pages with less than 500 characters of text, which removes most video pages. Some NBC video pages passed this filter because their text was a long list of other video titles; we found this only during error analysis and now exclude such texts by a rule. Raw data are not published, only the scripts, the schema and a small sample.
+
+**Sampling.** We took 400 pairs, half random and half targeted (click-bait headline patterns, low word overlap between headline and text). We balanced by outlet, not by feed; otherwise the Guardian (12 feeds) would dominate with serious reporting that nearly always matches. Annotators saw the headline and the first 1,500 characters of the article, without the outlet.
+
+**Labels.** Four annotators labelled with a one-page guideline (1 matches, 2 exaggerates or withholds, 3 does not match, plus an "unsure" flag). 40 pairs were labelled by two people. Final distribution of 387 pairs: 336 × 1, 48 × 2, 3 × 3 (5 pairs with an unresolved disagreement are left out). Agreement is poor where it matters: raw agreement is 87.5 %, but Cohen's kappa is −0.06, because all five disagreements are "1 versus 2" and no pair got a 2 or 3 from both annotators. The annotators' habits differ too: the share of category 2 ranges from 5 % to 18 % between annotators, and one annotator labelled almost half of all pairs (185 of 440 labels, the other three about 85 each). The share of "unsure" is only 2.8 %. In our sample, mismatches cluster in tabloid outlets (Metro 37 %, Daily Mail 33 %, Mirror 22 %) and in Wired (26 %), and are nearly absent in BBC (4 %), Guardian (2 %), Business Insider, Mashable and The Verge (0 %); this reflects our half-targeted sample, not the real rate, and several outlets have fewer than 20 pairs.
+
+**Method.** With 51 positive pairs we did not fine-tune a neural network. We compared cheap, interpretable approaches in two ways: repeated stratified 5-fold cross-validation (3 repeats), and leave-outlet-out validation (17 outlets), where a model is always tested on outlets it has not seen. All numbers come from out-of-fold predictions. NLI and embedding features come from frozen pretrained models (DeBERTa-v3 NLI cross-encoder, MiniLM), so no labels leak into them. Metrics: PR-AUC (main, because the positive class is rare), ROC-AUC, 95 % bootstrap intervals, paired bootstrap for differences between models, and ROC-AUC computed only between headlines of the same outlet, which removes the outlet and its mismatch rate as a shortcut. We do not report F1 at threshold 0.5: the random forests almost never predict a mismatch at that threshold (recall 0.02 for the best one), so the threshold is not informative.
 
 ## 2. Comparison of approaches and error analysis
 
-<!-- At least two approaches compared, metrics of different character (not one number),
-     concrete failure examples with an explanation of why they fail. -->
+| Model | What it sees | PR-AUC, random folds | PR-AUC, unseen outlet | ROC-AUC within outlets (unseen outlet) |
+| --- | --- | --- | --- | --- |
+| Always "mismatch" | nothing | 0.13 | 0.13 | 0.50 |
+| Headline only, logistic regression | headline text and style | 0.19 [0.13, 0.27] | 0.14 [0.10, 0.20] | 0.48 [0.32, 0.59] |
+| Headline only, random forest (fair control) | headline style | 0.20 [0.13, 0.30] | **0.20 [0.13, 0.31]** | 0.59 [0.42, 0.69] |
+| Word overlap (TF-IDF cosine) | headline + article | 0.10 [0.08, 0.14] | 0.11 [0.08, 0.16] | 0.45 [0.33, 0.62] |
+| Coverage features, logistic regression | headline + article | **0.24 [0.16, 0.35]** | 0.18 [0.11, 0.27] | 0.59 [0.45, 0.72] |
+| Coverage + style, logistic regression | headline + article | 0.19 [0.13, 0.28] | 0.15 [0.10, 0.23] | 0.53 [0.40, 0.66] |
+| Coverage + style, random forest | headline + article | 0.21 [0.15, 0.30] | 0.16 [0.11, 0.23] | 0.60 [0.46, 0.71] |
+| NLI only (frozen DeBERTa-v3) | headline + article | 0.15 [0.11, 0.22] | 0.13 [0.09, 0.19] | 0.50 [0.38, 0.63] |
+| Sentence embeddings only | headline + article | 0.13 [0.09, 0.17] | 0.13 [0.09, 0.17] | 0.54 [0.41, 0.69] |
+| NLI + embeddings + coverage, logistic regression | headline + article | **0.24 [0.16, 0.36]** | 0.16 [0.10, 0.24] | 0.56 [0.46, 0.69] |
+| NLI + embeddings + coverage, random forest | headline + article | 0.22 [0.14, 0.32] | 0.13 [0.10, 0.19] | 0.56 [0.40, 0.71] |
+
+![Precision-recall curves](../reports/figures/pr_curves.png)
+
+What the comparison says:
+
+- **Nothing clearly beats the base rate or the headline-only control.** The best PR-AUC is 0.24 against a base rate of 0.13 with random folds, and at most 0.20 with unseen outlets, where several intervals reach down to the base rate. Differences between models are small compared with the width of the intervals (51 positive pairs).
+- **The article adds nothing we can detect.** Coverage features beat the headline-only logistic model by +0.05 (−0.03 to +0.14) with random folds and +0.04 (−0.03 to +0.13) with unseen outlets. Against the fair random-forest control, the coverage + style forest is +0.02 (−0.05 to +0.07) and −0.04 (−0.13 to +0.03).
+- **Word overlap does not detect mismatches.** Its ROC-AUC is 0.39 with both validations, below chance, which we cannot interpret because half of our sample was selected by low overlap. Coverage features beat it by +0.13 (0.06 to 0.25) and +0.06 (0.01 to 0.15), but this says little as the baseline itself is below chance. Our mismatches usually use the same words as the article and differ in claim or strength.
+- **Meaning-based features did not help.** NLI plus embeddings plus coverage features is not better than coverage features alone (+0.01, −0.05 to +0.08 with random folds; −0.02, −0.07 to +0.03 with unseen outlets). NLI and embeddings alone are at the level of the base rate. We do not interpret how scores order the three original categories, because category 3 now has only three pairs.
+- **Within one outlet there is no detectable signal either.** ROC-AUC between headlines of the same outlet is 0.45–0.60 for all models, and every interval includes 0.5. The highest values (0.60 for the coverage + style forest, 0.59 for coverage features and for the headline-only forest) are not separated from each other.
+- **Random folds and unseen outlets now differ little.** Best PR-AUC is 0.21–0.24 with random folds and 0.16–0.20 with unseen outlets, with overlapping intervals. An earlier version showed 0.35 against 0.20 and we read it as outlet style leaking between folds; the main cause was probably the NBC video-list pairs, which a model can recognise easily when it has seen similar ones in training.
+
+**Failure cases** (full tables in the repository):
+
+*Case 1, false negative (Fox News, gold 2 "exaggerates", out-of-fold score 0.05–0.10 against a base rate of 0.13).* Headline: "Hard Rock Bet Promo Code: Bet … in No Sweat Bets on Thanksgiving". The article says the opposite of what the headline suggests: no promo code is required for new users to get the offer. A reader who needs a code is misled, yet the headline and the text share almost all their words, so overlap, coverage and NLI features all say "matches". A contradiction hidden in a single word ("no") is invisible to features that count shared content. The same pattern appears in a Wired coupon page ("Klook Promo Code: 20% Off November 2026", gold 2, score 0.05), where the headline promises a discount that the article never states.
+
+*Case 2, false positive (BuzzFeed, gold 1 "matches", score 0.97).* Headline: "'I Don't Have Time For All That' — 18 TV Shows That People Refuse To Watch, And They Don't Care How Unpopular Their Opinion Is". The article is exactly such a list of 18 shows collected from a Reddit thread, so the headline is accurate, only long and loud. The model gives its highest score to this pair because it learned that long, emotional headlines with numbers and quotes mark mismatches in our tabloid-heavy sample. It punishes style, not content. Among the eight false positives with the highest scores are four more tabloid-style headlines (Daily Mail twice, Mirror, Metro) that annotators judged accurate.
+
+*Case 3, a data error found through the error analysis (NBC, found in the first version of the model).* For some NBC video pages the text our scraper extracted was only a list of other video titles with durations. The earlier model gave such pairs a high mismatch score, because headline and text share nothing, but the pair is not a real article. Looking for more of them showed that most NBC pairs labelled 3 were of this kind, which also explained the high mismatch rate of NBC. We excluded all such pairs (8 pairs, detected by a rule on lines ending with a duration) and reran every result, so the numbers in this report are after the exclusion.
+
+What the cases show: the model relies on style and on shared vocabulary, so it fails on contradictions and exaggerations made with the same words (case 1), is fooled by tabloid style (case 2), and is sensitive to extraction noise (case 3), which here also fooled the annotators. The model's most confident correct hits are also mostly long Daily Mail headlines of personal health stories.
 
 ## 3. Limits and risks
 
-<!-- Where the solution would fail in practice, biases and blind spots, what we would defend
-     or do differently if challenged. -->
+- **Labels are the weakest part.** Kappa of −0.06 on 40 double-annotated pairs, and only 3 pairs of category 3, mean that a part of what the model "gets wrong" is annotator disagreement. The reachable score is bounded by how consistent humans are, which we have not measured well yet.
+- **Small test set.** 51 positive pairs give wide intervals, and we compare ten models at once, so single differences can be partly luck. We state them with intervals and do not call any model "good". A real but small effect could be hidden by this noise, so our result is "not detectable", not "absent".
+- **Outlet as a shortcut.** Mismatch rates differ strongly by outlet and our sample is half targeted, so a model can profit from outlet style. We therefore also report leave-outlet-out validation and a within-outlet comparison. A model trained on these data should not be applied to new outlets.
+- **Data errors.** One scraping error (video lists) was found only after annotation and changed our headline result substantially. There may be other, smaller ones: CNN pairs probably come from an old feed, and extraction leaves menus and boilerplate in some texts.
+- **Coverage.** Only English, one snapshot from November 2026, only the first 1,500 characters of the article (a claim that is made later counts as unsupported; a Guardian interview headline quoting the guest was scored 0.92 as a mismatch for this reason, although two annotators labelled it as matching), videos and paywalled or blocked outlets are missing.
+- **Misuse.** The score measures consistency of a headline with its text, not truth. It must not be used to label publishers or journalists, and a wrongly flagged headline can hurt a writer.
+- **What we would change if challenged:** collect a second, targeted round of 100–300 pairs and calibrate the annotators on the "exaggerates" category first; test a zero-shot large language model as one more model (as a classifier, not as a source of labels) and compare it with these baselines; fine-tune an NLI model on our labels once there are enough positive pairs; split headlines into individual claims and check each claim separately.

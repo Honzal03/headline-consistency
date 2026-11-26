@@ -21,6 +21,6 @@ You get a CSV with a headline and the start of an article. In the column `match`
 
 ## Version history
 
-| Version | Date | Change |
-| --- | --- | --- |
-| 0.1 | 2026-11-26 | First working version |
+| Version | Date      | Change |
+| --- |-----------| --- |
+| 0.1 | 2026-11-7 | First working version |
