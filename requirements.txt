@@ -1,0 +1,19 @@
+numpy
+scipy
+tqdm
+pandas
+scikit-learn
+openpyxl
+pyyaml
+requests
+feedparser
+trafilatura
+matplotlib
+reportlab
+pytest
+
+# only for the NLI and embedding features (03b):
+
+torch
+transformers
+sentence-transformers
