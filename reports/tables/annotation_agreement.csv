@@ -1,0 +1,11 @@
+metric,value
+n_double_pairs,40.0
+exact_agreement,0.875
+cohen_kappa,-0.064
+weighted_kappa_quadratic,-0.064
+kappa_mismatch_vs_match,-0.064
+n_excluded_video_pages,8.0
+n_labelled_pairs,392.0
+n_gold_pairs,387.0
+n_open_conflicts,5.0
+share_unsure,0.026

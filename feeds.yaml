@@ -1,0 +1,50 @@
+# Feed list for scripts/00_scrape_articles.py
+# Feeds that failed in the first run were removed (Guardian RSS 403, Sky News 403, The Sun
+# robots.txt, USA Today 402, Newsweek/BuzzFeed 406, Daily Beast SSL, HuffPost empty, CNN stale
+# since 2023). Look at the per-feed table printed at the end of each run and delete feeds that
+# show FEED ERROR or only failures. Add more feeds the same way.
+#
+# Mix on purpose: serious outlets as the baseline, tabloids / click-driven outlets
+# where headline exaggeration is more common (otherwise almost every pair matches).
+
+user_agent: "Mozilla/5.0 (compatible; headline-consistency-student-research/0.1)"
+
+feeds:
+  # --- serious / wire-style ---
+  - {name: bbc_top,        url: "https://feeds.bbci.co.uk/news/rss.xml"}
+  - {name: bbc_world,      url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
+  - {name: bbc_tech,       url: "https://feeds.bbci.co.uk/news/technology/rss.xml"}
+  - {name: bbc_business,   url: "https://feeds.bbci.co.uk/news/business/rss.xml"}
+  - {name: bbc_health,     url: "https://feeds.bbci.co.uk/news/health/rss.xml"}
+  - {name: bbc_science,    url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"}
+  - {name: npr_news,       url: "https://feeds.npr.org/1001/rss.xml"}
+  - {name: npr_science,    url: "https://feeds.npr.org/1007/rss.xml"}
+  - {name: npr_health,     url: "https://feeds.npr.org/1128/rss.xml"}
+  - {name: aljazeera,      url: "https://www.aljazeera.com/xml/rss/all.xml"}
+  - {name: independent,    url: "https://www.independent.co.uk/news/rss"}
+  - {name: nbc_news,       url: "https://feeds.nbcnews.com/nbcnews/public/news"}
+
+  # --- tabloid / click-driven (more exaggeration expected) ---
+  - {name: dailymail_news, url: "https://www.dailymail.co.uk/news/index.rss"}
+  - {name: dailymail_health, url: "https://www.dailymail.co.uk/health/index.rss"}
+  - {name: dailymail_sci,  url: "https://www.dailymail.co.uk/sciencetech/index.rss"}
+  - {name: nypost,         url: "https://nypost.com/feed/"}
+  - {name: mirror,         url: "https://www.mirror.co.uk/news/?service=rss"}
+  - {name: metro,          url: "https://metro.co.uk/feed/"}
+  - {name: foxnews,        url: "https://moxie.foxnews.com/google-publisher/latest.xml"}
+  - {name: mashable,       url: "https://mashable.com/feeds/rss/all"}
+  - {name: business_insider, url: "https://feeds.businessinsider.com/custom/all"}
+
+  # --- tech / science (headlines often promise findings) ---
+  - {name: verge,          url: "https://www.theverge.com/rss/index.xml"}
+  - {name: wired,          url: "https://www.wired.com/feed/rss"}
+
+# The Guardian blocks RSS scraping but has an official API with a free developer key.
+# The key is read from the environment variable GUARDIAN_API_KEY (never put it in this file).
+# Without a key this block is skipped.
+guardian:
+  sections: [world, uk-news, us-news, politics, business, technology, science, environment,
+             society, lifeandstyle, culture, sport]
+  per_section: 60      # new articles per section and run
+  max_pages: 10        # at most this many API pages (50 articles each) per section and run
+  # from_date: "2026-10-01"   # optional: only articles published since this day
